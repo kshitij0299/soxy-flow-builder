@@ -1,0 +1,50 @@
+// The starting layout. A block is [type, version, {w:'half', text, go:{spot:screen}}].
+const SCREENS = [
+  ['today', 'Today', 'page', { trail: 'person', trailTo: 'profile' }, [['readiness'], ['today'], ['coachNote'], ['weekStrip'], ['shift'], ['endurance', 0, { w: 'half' }], ['race', 1, { w: 'half' }], ['lastRun']]],
+  ['plan', 'Plan', 'page', { trail: 'plus', trailTo: 'goal' }, [['race'], ['weekList'], ['guard'], ['month']]],
+  ['soxy', 'Soxy', 'page', { nav: 'inline', trail: 'gear', trailTo: 'limits' }, [['chat'], ['askChips'], ['msgBar']]],
+  ['body', 'Body', 'page', {}, [['readiness', 2], ['risk'], ['hrr', 0, { w: 'half' }], ['rhr', 0, { w: 'half' }], ['load'], ['aches'], ['recover']]],
+  ['fitness', 'Fitness', 'page', {}, [['endurance', 0, { w: 'half' }], ['vo2', 0, { w: 'half' }], ['aerobic'], ['deplete', 0, { w: 'half' }], ['soft', 0, { w: 'half' }], ['history']]],
+  ['session', 'Easy run', 'page', {}, [['steps'], ['why'], ['coachNote', 2, { go: { tap: 'planChange' } }], ['cta', 0, { text: 'Start this run', go: { tap: 'setup' } }]]],
+  ['setup', 'Ready to run', 'full', {}, [['gearRow'], ['cues'], ['cta', 0, { text: 'Start', go: { tap: 'run' } }]]],
+  ['run', 'Running', 'full', { nav: 'none' }, [['liveCue'], ['liveBig'], ['stamLive'], ['liveForm'], ['controls']]],
+  ['feel', 'Run saved', 'full', {}, [['runHead'], ['feel', 1], ['cta', 0, { text: 'See your form report', go: { tap: 'report' } }]]],
+  ['report', 'Form report', 'page', {}, [['runHead'], ['verdict'], ['drift'], ['rhythm'], ['stride'], ['landing'], ['roll'], ['fatigue']]],
+  ['metric', 'Ground contact', 'page', {}, [['metric'], ['drift', 0, { go: { more: '' } }], ['askBar']]],
+  ['formShift', 'Form shift', 'page', {}, [['shift', 1, { go: { tap: '' } }], ['verdict', 0, { text: 'It started after your mileage went up. Two weeks of quicker-feet cues on easy runs should bring it back.' }], ['cues'], ['cta', 0, { text: 'Ask Soxy about this', go: { tap: 'soxy' } }]]],
+  ['feelLong', 'Long run saved', 'full', {}, [['runHead', 1], ['feel'], ['painAsk']]],
+  ['painCheck', 'Where does it hurt?', 'sheet', {}, [['bodyMap'], ['painScale'], ['cta', 0, { text: 'Continue', go: { tap: 'painAdvice' } }]]],
+  ['painAdvice', 'Your next few days', 'page', {}, [['advice'], ['cta', 0, { text: 'Done', go: { tap: '@home' } }]]],
+  ['followUp', 'Checking in', 'sheet', {}, [['followUp'], ['cta', 0, { text: 'Done', go: { tap: '@home' } }]]],
+  ['planChange', 'Change this week?', 'sheet', {}, [['change']]],
+  ['goal', 'Your goal', 'full', {}, [['progress', 0], ['goalForm'], ['cta', 0, { text: 'Next', go: { tap: 'days' } }]]],
+  ['days', 'Your week', 'full', {}, [['progress', 1], ['daysForm'], ['cta', 0, { text: 'Next', go: { tap: 'pastInj' } }]]],
+  ['pastInj', 'Injury history', 'full', {}, [['progress', 2], ['pastInj'], ['cta', 0, { text: 'Build my plan', go: { tap: 'planReady' } }]]],
+  ['planReady', 'Plan ready', 'full', { nav: 'none' }, [['ready'], ['cta', 0, { text: 'See the plan', go: { tap: 'plan' } }]]],
+  ['readiness', 'Readiness', 'page', {}, [['readiness', 0, { go: { tap: '' } }], ['legs'], ['dayType'], ['risk', 0, { go: { tap: '' } }], ['load'], ['recover']]],
+  ['voice', 'Listening', 'sheet', {}, [['voice']]],
+  ['limits', 'Soxy’s limits', 'page', {}, [['limits']]],
+  ['memory', 'Memory', 'page', {}, [['memory']]],
+  ['injuries', 'Past injuries', 'page', {}, [['pastInj'], ['soft']]],
+  ['profile', 'Profile', 'page', { nav: 'inline' }, [['profile'], ['links'], ['gearRow'], ['history']]],
+  ['lockAm', 'Lock screen, morning', 'lock', {}, [['notif', 0, { go: { tap: 'today' } }]]],
+  ['lockPain', 'Lock screen, day 2', 'lock', {}, [['notif', 1, { go: { tap: 'followUp' } }]]],
+];
+const TABS = [{ label: 'Today', icon: 'home', to: 'today' }, { label: 'Plan', icon: 'calendar', to: 'plan' }, { label: 'Soxy', icon: 'chat', to: 'soxy' }, { label: 'Body', icon: 'heart', to: 'body' }];
+// A flow is a list of screens. "via" marks a step that time or the system causes, not a tap.
+const FLOWS = [
+  { n: 'Morning to first step', d: 'A nudge on the lock screen becomes a run', s: ['lockAm', 'today', 'session', 'setup', 'run'] },
+  { n: 'Finish and learn', d: 'Answer one question, then read the form report', s: ['run', 'feel', 'report', 'metric'] },
+  { n: 'Pain after a long run', d: 'Soxy asks, adjusts the week and follows up', s: ['feelLong', 'painCheck', 'painAdvice', { s: 'lockPain', via: 'Two days later' }, 'followUp'] },
+  { n: 'Form has shifted', d: 'An early flag, before anything hurts', s: ['today', 'formShift', 'soxy'] },
+  { n: 'Heavy legs', d: 'How she feels changes the week', s: ['today', 'readiness', 'session', 'planChange', 'plan'] },
+  { n: 'Build a 16-week plan', d: 'Goal, days and past injuries', s: ['plan', 'goal', 'days', 'pastInj', 'planReady', 'plan'] },
+  { n: 'Set Soxy’s limits', d: 'Quiet hours, frequency and mute', s: ['soxy', 'limits'] },
+];
+const PRESETS = {
+  'Readiness first': SCREENS[0][4],
+  'Plan first': [['today'], ['weekStrip'], ['coachNote'], ['guard'], ['race'], ['lastRun']],
+  'Coach first': [['coachNote'], ['legs'], ['askChips'], ['today'], ['lastRun'], ['askBar']],
+  'Numbers first': [['endurance', 0, { w: 'half' }], ['vo2', 0, { w: 'half' }], ['load'], ['hrr', 0, { w: 'half' }], ['soft', 0, { w: 'half' }], ['today'], ['lastRun']],
+  'Empty': [],
+};

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Soxy flow builder</title>
+<meta name="claude:search" content="Interactive prototype builder for the Soxy running app. Drag components from a library onto iPhone screens, drag screens onto the tab bar, link taps to other screens, then play the app or see each user flow as a storyboard. iOS-style screens in white, grey and orange, with a light and dark phone. Similar to a small Figma prototype or ProtoPie.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Soxy flow builder</h1>
+  <div class="modes" role="group" aria-label="View">
+    <button data-mode="build">Build</button><button data-mode="play">Play</button><button data-mode="flows">Flows</button>
+  </div>
+  <div class="tools">
+    <button id="undo" aria-label="Undo"></button><button id="redo" aria-label="Redo"></button>
+    <button id="theme" aria-label="Phone in light or dark"></button><button id="share">Copy layout</button>
+  </div>
+</header>
+<main>
+  <aside id="side" aria-label="Library"></aside>
+  <section id="stage" aria-label="Phone"><div id="hold"><div id="phone" class="skin"><div id="views"></div><nav id="tabbar" class="tabbar"></nav><div class="stat"></div><div class="homebar"></div></div></div><div id="tip"></div></section>
+  <aside id="insp" aria-label="Settings"></aside>
+  <section id="flows" hidden aria-label="Flows"></section>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg" aria-labelledby="dlg-h">
+  <h2 id="dlg-h">Copy or load a layout</h2>
+  <p class="sub1">Your changes save in this browser. Copy this text to keep a backup, or paste it to Claude to turn the layout into designs or app screens.</p>
+  <textarea id="dlg-t" class="f" rows="6" spellcheck="false" aria-label="Layout text"></textarea>
+  <div class="g2"><button class="ub pri" id="dlg-copy">Copy</button><button class="ub" id="dlg-load">Load pasted text</button><button class="ub bad" id="dlg-reset">Start over</button><button class="ub" id="dlg-x">Close</button></div>
+</dialog>
+<script src="blocks.js"></script>
+<script src="screens.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
