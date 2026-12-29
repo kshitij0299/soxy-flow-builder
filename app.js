@@ -1,17 +1,22 @@
 {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const KEY = 'soxy-flow-v1', root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)');
+const KEY = n => 'soxy-flow-v' + n, root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)');
 let uid = 0;
+// V1 and V2 each have their own components, screens and saved layout. Switching never mixes them.
+let ver = 2; try { ver = localStorage.getItem('soxy-flow-ver') === '1' ? 1 : 2; } catch {}
+let V, B, SCREENS, TABS, FLOWS, PRESETS, START;
+const useVer = n => { ver = n; V = SETS[n]; ({ B, SCREENS, TABS, FLOWS, PRESETS, START } = V); };
+useVer(ver);
 const nu = () => 'b' + (++uid) + Math.random().toString(36).slice(2, 5);
 const mk = a => ({ u: nu(), t: a[0], v: a[1] || 0, ...structuredClone(a[2] || {}) });
-const fresh = () => ({ v: 1, order: SCREENS.map(s => s[0]), screens: Object.fromEntries(SCREENS.map(([id, name, kind, o, bl]) => [id, { id, name, kind, ...o, blocks: bl.map(mk) }])), tabs: structuredClone(TABS), run: { on: true, to: 'setup' }, flows: structuredClone(FLOWS) });
-const valid = d => d && d.v === 1 && d.screens && Array.isArray(d.order) && d.order.length && d.order.every(i => d.screens[i] && Array.isArray(d.screens[i].blocks)) && Array.isArray(d.tabs) && d.run && Array.isArray(d.flows);
+const fresh = () => ({ v: ver, order: SCREENS.map(s => s[0]), screens: Object.fromEntries(SCREENS.map(([id, name, kind, o, bl]) => [id, { id, name, kind, ...o, blocks: bl.map(mk) }])), tabs: structuredClone(TABS), run: { on: true, to: 'setup' }, flows: structuredClone(FLOWS) });
+const valid = d => d && d.v === ver && d.screens && Array.isArray(d.order) && d.order.length && d.order.every(i => d.screens[i] && Array.isArray(d.screens[i].blocks)) && Array.isArray(d.tabs) && d.run && Array.isArray(d.flows);
 // Text that was pasted or stored: keep only what the builder knows.
 const clean = d => { for (const id of d.order) d.screens[id].blocks = d.screens[id].blocks.filter(b => b && B[b.t]).map(b => ({ ...b, u: nu(), v: Math.min(Math.max(0, b.v | 0), (B[b.t].v?.length || 1) - 1) })); d.tabs = d.tabs.filter(t => d.screens[t.to]).slice(0, 5); return d; };
 let doc, undo = [], redo = [], mode = 'build', cur = 'today', sel = null, lib = 'parts', grp = 'All', q = '';
 let P = START(), stack = [], trail = [], act = null, phoneDark = matchMedia('(prefers-color-scheme: dark)').matches;
-const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (valid(s?.doc)) { phoneDark = !!s.dark; if (s.cur in s.doc.screens) cur = s.cur; return clean(s.doc); } } catch {} return fresh(); };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ doc, cur, dark: phoneDark })); } catch {} };
+const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY(ver))); if (valid(s?.doc)) { phoneDark = !!s.dark; if (s.cur in s.doc.screens) cur = s.cur; return clean(s.doc); } } catch {} return fresh(); };
+const save = () => { try { localStorage.setItem(KEY(ver), JSON.stringify({ doc, cur, dark: phoneDark })); } catch {} };
 const commit = fn => { undo.push(JSON.stringify(doc)); if (undo.length > 80) undo.shift(); redo = []; fn(); save(); draw(); };
 const step = (a, b) => { if (!a.length) return; b.push(JSON.stringify(doc)); doc = JSON.parse(a.pop()); if (!doc.screens[cur]) cur = doc.order[0]; sel = null; save(); draw(); };
 
@@ -28,7 +33,7 @@ const scrHTML = (id, back) => {
   const s = S(id), main = s.blocks.filter(b => !B[b.t].pin), pins = s.blocks.filter(b => B[b.t].pin), k = s.kind, tabs = k === 'page' && s.tabs !== false;
   const lead = k === 'page' ? (back ? `<button class="gb" data-nav="back" aria-label="Back">${I('back')}</button>` : `<span class="gb no"></span>`) : `<button class="gb" data-nav="close" aria-label="Close">${I('x')}</button>`;
   const tr = TRAIL[s.trail] && k !== 'lock' ? `<button class="gb" data-nav="trail" aria-label="${esc(nameOf(s.trailTo))}">${I(s.trail)}</button>` : '<span class="gb no"></span>';
-  return `<div class="scr ${k} ${s.nav === 'inline' ? 'inline' : s.nav === 'none' ? 'nonav' : ''} ${tabs ? 'hastabs' : ''} ${pins.length ? '' : 'nopin'}" data-id="${id}">${k === 'lock' || s.nav === 'none' ? '' : `<div class="bar">${lead}<b>${esc(s.name)}</b>${tr}</div>`}<div class="bd">${k === 'lock' ? `<div class="lk">${s.blocks.some(b => b.t === 'notif' && b.v === 1) ? 'Tuesday 29 December' : 'Wednesday 30 December'}<b>6:42</b></div>` : `<h1>${esc(s.name)}</h1>`}<div class="blocks">${main.map(blkHTML).join('')}<div class="empty">Drag a component here</div></div></div><div class="pins">${pins.map(blkHTML).join('')}</div></div>`;
+  return `<div class="scr ${k} ${s.nav === 'inline' ? 'inline' : s.nav === 'none' ? 'nonav' : ''} ${tabs ? 'hastabs' : ''} ${pins.length ? '' : 'nopin'}" data-id="${id}">${k === 'lock' || s.nav === 'none' ? '' : `<div class="bar">${lead}<b>${esc(s.name)}</b>${tr}</div>`}<div class="bd">${k === 'lock' ? `<div class="lk">${s.when ? esc(s.when) : s.blocks.some(b => b.t === 'notif' && b.v === 1) ? 'Tuesday 29 December' : 'Wednesday 30 December'}<b>6:42</b></div>` : `<h1>${esc(s.name)}</h1>`}<div class="blocks">${main.map(blkHTML).join('')}<div class="empty">Drag a component here</div></div></div><div class="pins">${pins.map(blkHTML).join('')}</div></div>`;
 };
 const tabHTML = on => `<div class="tb">${doc.tabs.map((t, i) => `<button data-tab="${i}" aria-current="${on === t.to}" class="${mode === 'build' && sel?.k === 'tab' && sel.i === i ? 'sel' : ''}">${I(t.icon)}${esc(t.label)}</button>`).join('')}</div>${doc.run.on ? `<button class="ra ${mode === 'build' && sel?.k === 'run' ? 'sel' : ''}" data-run aria-label="Start a run">${I('play')}</button>` : ''}`;
 const showTabs = id => S(id).kind === 'page' && S(id).tabs !== false && (doc.tabs.length || doc.run.on);
@@ -62,7 +67,7 @@ function paintPlay(anim = 'none') {
 }
 // Redraw blocks in place after a tap, keeping scroll and focus.
 function refresh(only) {
-  const f = document.activeElement, fk = f?.closest?.('.blk') && [f.closest('.blk').dataset.u, [...f.attributes].filter(a => /^data-(set|toggle|inc|hist|go)/.test(a.name)).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('')];
+  const f = document.activeElement, fk = f?.closest?.('.blk') && [f.closest('.blk').dataset.u, [...f.attributes].filter(a => /^data-(set|toggle|inc|hist|go|do|grip)/.test(a.name)).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('')];
   $$('#views .view:last-child .blk').forEach(el => { const b = blk(el.dataset.u); if (!b || (only && !B[b.t].live)) return; const h = inner(b); if (el._h !== h) { const x = $('.hs', el)?.scrollLeft; el.innerHTML = el._h = h; if (x) $('.hs', el).scrollLeft = x; } });
   if (fk && !document.contains(f) && fk[1]) $(`.blk[data-u="${fk[0]}"] ${fk[1]}`)?.focus({ preventScroll: true });
   hint();
@@ -95,16 +100,21 @@ function arrive() {
   if (S(id).blocks.some(b => B[b.t].live)) { if (P.run !== 'paused' && P.run !== 'on') { P.run = 'on'; P.t = 0; P.muted = false; } }
   else if (S(id).kind !== 'sheet') P.run = '';
   if (S(id).blocks.some(b => b.t === 'advice')) P.swap = 'yes';
-  if (act) { const st = sid(act.f.s[act.i + 1]); if (st === id) act.i++; }
+  if (act) { const st = act.f.s[act.i + 1]; if (sid(st) === id) { act.i++; if (st.P) Object.assign(P, structuredClone(st.P)); } }
+  V.arrive?.(P, S(id).blocks, isTab(id));
 }
+// A step that is a change on the same screen counts as done once the runner has made that change.
+const caught = () => { const n = act?.f.s[act.i + 1]; if (n?.P && sid(n) === top().id && Object.entries(n.P).every(([k, v]) => JSON.stringify(P[k]) === JSON.stringify(v))) { act.i++; trail.push(sid(n)); side(); } };
 const sid = s => typeof s === 'string' ? s : s?.s;
-setInterval(() => { if (mode !== 'play' || P.run !== 'on' || document.hidden) return; P.t = Math.min(RUN_LEN, P.t + 30); if (P.t >= RUN_LEN) P.run = 'paused'; refresh(P.run === 'on'); }, 1000);
+setInterval(() => { if (mode !== 'play' || P.run !== 'on' || document.hidden) return; const len = V.runLen?.(P) || RUN_LEN; P.t = Math.min(len, P.t + 30); if (P.t >= len) P.run = 'paused'; refresh(P.run === 'on'); }, 1000);
 function hint() {
   $$('.hint').forEach(e => e.classList.remove('hint'));
   if (mode !== 'play' || !act) return;
   const n = act.f.s[act.i + 1], id = sid(n); if (!id || n.via) return;
   const v = $('#views .view:last-child'), scr = $$('.scr', v).pop(); if (!scr) return;
-  let el = $$('[data-go]', scr).find(e => { const b = blk(e.closest('.blk').dataset.u), t = goOf(b, e.dataset.go); return t === id || (t === '@home' && id === home()); });
+  const hits = $$('[data-go]', scr).filter(e => { const b = blk(e.closest('.blk').dataset.u), t = goOf(b, e.dataset.go); return t === id || (t === '@home' && id === home()); });
+  let el = (n.P && hits.find(e => e.dataset.do === 'at:' + n.P.at)) || hits.find(e => !V.arrive || !e.matches('.past')) || hits[0];
+  if (!el) el = $('[data-next]', scr);
   if (!el && P.run === 'on') el = $('[data-set="run=paused"]', scr);
   if (!el && S(scr.dataset.id).trailTo === id) el = $('[data-nav=trail]', scr);
   if (!el && showTabs(scr.dataset.id)) el = $$('#tabbar [data-tab]').find(e => doc.tabs[e.dataset.tab].to === id) || (doc.run.to === id && $('#tabbar [data-run]'));
@@ -113,6 +123,7 @@ function hint() {
 function start(f) {
   act = f ? { f, i: 0 } : null; P = START(); trail = [];
   const id = f ? sid(f.s[0]) : home(), k = S(id).kind;
+  if (f?.s[0].P) Object.assign(P, structuredClone(f.s[0].P));
   stack = isTab(id) || k === 'lock' ? [{ id }] : [{ id: home() }, { id }];
   if (f?.s[0] === 'run') { P.t = 2000; P.run = 'on'; }
   arrive();
@@ -120,8 +131,10 @@ function start(f) {
 
 $('#phone').addEventListener('click', e => {
   if (mode !== 'play') return;
-  const el = e.target.closest('[data-set],[data-toggle],[data-inc],[data-hist],[data-say],[data-to],[data-go],[data-nav],[data-tab],[data-run]'); if (!el) return;
+  const el = e.target.closest('[data-grip],[data-do],[data-set],[data-toggle],[data-inc],[data-hist],[data-say],[data-to],[data-go],[data-nav],[data-tab],[data-run]'); if (!el) return;
   const d = el.dataset, bu = el.closest('.blk')?.dataset.u;
+  if (d.grip) { if (!e.detail) { V.acts.pick(P, d.grip); refresh(); } return; }
+  if ('hold' in d && e.detail) return;
   if (d.tab) return go(doc.tabs[d.tab].to);
   if ('run' in d) return go(S(doc.run.to) ? doc.run.to : '');
   if (d.nav) return d.nav === 'trail' ? go(S(S(top().id).trailTo) ? S(top().id).trailTo : '') : go('@back');
@@ -131,12 +144,13 @@ $('#phone').addEventListener('click', e => {
   if (d.toggle) P[d.toggle] = !P[d.toggle];
   if (d.hist) P.hist[d.hist] = !P.hist[d.hist];
   if (d.inc) { const [k, n, lo, hi] = d.inc.split(':'); P[k] = Math.min(+hi, Math.max(+lo, P[k] + +n)); }
+  if (d.do) { const i = d.do.indexOf(':'), m = V.acts[i < 0 ? d.do : d.do.slice(0, i)](P, d.do.slice(i + 1)); if (m) toast(m); }
   if (d.ask) say(d.ask);
-  refresh();
+  caught(); refresh();
   if (d.go) { const t = goOf(blk(bu), d.go); if (!(d.ask && t === top().id)) go(t); if (d.ask) down(); }
 });
 const down = () => { const b = $('#views .view:last-child .scr:last-child .bd'); if (b && $('.chat', b)) b.scrollTop = $('.chat', b).offsetTop + $('.chat', b).offsetHeight - 420; };
-const say = t => { P.msgs.push({ me: 1, t }); P.msgs.push(answer(t)); };
+const say = t => { P.msgs.push({ me: 1, t }); P.msgs.push(V.answer(t, P)); };
 $('#phone').addEventListener('submit', e => { e.preventDefault(); const i = $('input', e.target), t = i.value.trim(); if (mode !== 'play' || !t) return; i.value = ''; say(t); refresh(); down(); $('#msg-in')?.focus(); });
 $('#phone').addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; P[k] = +e.target.value; const c = e.target.closest('.card'), b = c && $('.big', c); if (b) b.firstChild.data = P[k]; });
 $('#phone').addEventListener('change', e => e.target.dataset.range && refresh());
@@ -151,6 +165,28 @@ document.addEventListener('keydown', e => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); shiftBlk(sel.u, e.key === 'ArrowUp' ? -1 : 1); }
   }
 });
+
+// Press and hold (Finish), and moving a run to another day by its handle. Only V2 components use these.
+let held = null, lift = null;
+$('#phone').addEventListener('pointerdown', e => {
+  if (mode !== 'play' || e.button) return;
+  const h = e.target.closest('[data-hold]'), g = e.target.closest('[data-grip]');
+  if (h) { h.classList.add('holding'); held = { h, t: setTimeout(() => { const u = h.closest('.blk').dataset.u; held = null; go(goOf(blk(u), h.dataset.go)); }, 900) }; }
+  if (g) { e.preventDefault(); const row = g.closest('[data-day]'); g.setPointerCapture(e.pointerId); lift = { g, row, y: e.clientY, i: g.dataset.grip, rows: $$('[data-day]', row.parentElement).filter(r => r !== row && $('[data-grip]', r)) }; }
+});
+$('#phone').addEventListener('pointermove', e => {
+  if (!lift) return; const dy = e.clientY - lift.y; if (!lift.on && Math.abs(dy) < 6) return;
+  lift.on = 1; lift.row.classList.add('lifted'); lift.row.style.transform = `translateY(${dy / scale}px)`;
+  lift.to = lift.rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY > b.top && e.clientY < b.bottom; }); lift.rows.forEach(r => r.classList.toggle('over', r === lift.to));
+});
+const letGo = e => {
+  if (held) { clearTimeout(held.t); held.h.classList.remove('holding'); held = null; if (e.type === 'pointerup') toast('Keep holding to finish.'); }
+  if (!lift) return; const l = lift; lift = null; l.row.classList.remove('lifted'); l.row.style.transform = ''; l.rows.forEach(r => r.classList.remove('over'));
+  if (e.type !== 'pointerup') return;
+  if (!l.on) V.acts.pick(P, l.i); else if (l.to) V.acts.swap(P, `${l.i}:${l.to.dataset.day}`);
+  caught(); refresh();
+};
+document.addEventListener('pointerup', letGo); document.addEventListener('pointercancel', letGo);
 
 // ---------- editing ----------
 const pick = s => { sel = s; draw(); };
@@ -170,7 +206,7 @@ function insp() {
   if (sel?.k === 'blk' && !blk(sel.u)) sel = null;
   if (sel?.k === 'blk') {
     const b = blk(sel.u), d = B[b.t];
-    h = `<h3>${d.n}</h3>${d.prd ? `<div class="prd"><b>From the PRD</b>${esc(d.prd)}</div>` : ''}
+    h = `<h3>${d.n}</h3>${d.prd ? `<div class="prd"><b>From the PRD</b>${esc(d.prd)}</div>` : ''}${d.idea ? `<div class="prd"><b>New in V2</b>${esc(d.idea)}</div>` : ''}
     ${d.v ? `<h3>Version</h3><div class="opt">${d.v.map((n, i) => `<button data-a="ver:${i}" aria-pressed="${b.v === i}">${n}</button>`).join('')}</div>` : ''}
     ${d.txt ? `<label class="fl" for="i-text">Words</label><textarea class="f" id="i-text" placeholder="Leave empty for the sample text">${esc(b.text)}</textarea>` : ''}
     ${d.half ? `<h3>Width</h3><div class="tabs2"><button data-a="w:" aria-pressed="${b.w !== 'half'}">Full</button><button data-a="w:half" aria-pressed="${b.w === 'half'}">Half</button></div>` : ''}
@@ -214,6 +250,7 @@ $('#insp').addEventListener('change', e => {
 $('#insp').addEventListener('input', e => { if (e.target.id === 'i-text' && sel?.k === 'blk') { const b = blk(sel.u), was = b.text, el = $(`#views [data-u="${b.u}"]`); b.text = e.target.value; if (el) el.innerHTML = inner(b); b.text = was; } });
 
 // ---------- left side ----------
+const NEW = 'New in V2';
 function side() {
   const el = $('#side'), y = el.scrollTop, foc = document.activeElement?.id;
   if (mode === 'play') {
@@ -222,9 +259,9 @@ function side() {
     $('#insp').innerHTML = `<h3>You are on</h3><p class="sub1">${esc(S(at).name)}</p><button class="ub" data-a="edit">Edit this screen</button><button class="ub" data-a="restart">Start again</button><h3>Your path</h3><ol class="st">${trail.slice(-12).map((t, i, a) => `<li class="${i === a.length - 1 ? 'cur' : 'past'}"><i></i>${esc(S(t)?.name || '')}</li>`).join('')}</ol><button class="ub" data-a="keep" ${trail.length < 2 ? 'disabled' : ''}>Save path as a flow</button>`;
     document.body.classList.remove('picked');
   } else {
-    const ql = q.trim().toLowerCase(), hit = Object.entries(B).filter(([, d]) => (grp === 'All' || d.g === grp || ql) && (!ql || (d.n + ' ' + d.g + ' ' + (d.prd || '')).toLowerCase().includes(ql)));
+    const ql = q.trim().toLowerCase(), hit = Object.entries(B).filter(([, d]) => (grp === 'All' || d.g === grp || (grp === NEW && d.idea) || ql) && (!ql || (d.n + ' ' + d.g + ' ' + (d.prd || '') + ' ' + (d.idea || '')).toLowerCase().includes(ql)));
     el.innerHTML = `<div class="tabs2"><button data-lib="parts" aria-pressed="${lib === 'parts'}">Components</button><button data-lib="screens" aria-pressed="${lib === 'screens'}">Screens</button></div>` + (lib === 'parts'
-      ? `<input class="f" id="q" type="search" placeholder="Search components" aria-label="Search components" value="${esc(q)}"><div class="gchips">${['All', ...GROUPS].map(g => `<button data-g="${g}" aria-pressed="${grp === g}">${g}</button>`).join('')}</div>${GROUPS.map(g => { const l = hit.filter(x => x[1].g === g); return l.length ? `<h3>${g}</h3>${l.map(([t, d]) => `<div class="lc" data-part="${t}"><div class="nm"><span>${d.n}</span><button data-add="${t}" aria-label="Add ${esc(d.n)}">${I('plus')}</button></div><div class="mini skin" inert><div>${d.r({ P, v: 0, b: {}, half: false })}</div></div></div>`).join('')}` : ''; }).join('') || '<p class="sub1">No component matches that.</p>'}`
+      ? `<input class="f" id="q" type="search" placeholder="Search components" aria-label="Search components" value="${esc(q)}"><div class="gchips">${['All', ...(ver === 2 ? [NEW] : []), ...GROUPS].map(g => `<button data-g="${g}" aria-pressed="${grp === g}">${g}</button>`).join('')}</div>${GROUPS.map(g => { const l = hit.filter(x => x[1].g === g); return l.length ? `<h3>${g}</h3>${l.map(([t, d]) => `<div class="lc" data-part="${t}"><div class="nm"><span>${d.n}${d.idea ? ' <i class="new">New</i>' : ''}</span><button data-add="${t}" aria-label="Add ${esc(d.n)}">${I('plus')}</button></div><div class="mini skin" inert><div>${d.r({ P, v: 0, b: {}, half: false })}</div></div></div>`).join('')}` : ''; }).join('') || '<p class="sub1">No component matches that.</p>'}`
       : `<p class="sub1">Click to open. Drag onto the tab bar to add a tab, or onto a component to link it.</p>${doc.order.map(id => `<button class="sl" data-scr="${esc(id)}" aria-current="${id === cur}">${I(ICON[S(id).kind])}<span>${esc(S(id).name)}</span>${isTab(id) ? '<em>Tab</em>' : ''}</button>`).join('')}<button class="ub" data-new>${I('plus')}New screen</button>`);
   }
   el.scrollTop = y; if (foc === 'q') { const i = $('#q'); i?.focus(); i?.setSelectionRange(q.length, q.length); }
@@ -256,9 +293,10 @@ function linkOf(a, b) {
 }
 function flows() {
   const thumb = (id, l) => `<div class="th" role="button" tabindex="0" aria-label="Edit ${esc(S(id).name)}" data-open="${esc(id)}"><div class="skin" inert>${S(id).kind === 'sheet' ? '<div class="dim"></div>' : ''}${scrHTML(id, !isTab(id))}${showTabs(id) ? `<nav class="tabbar">${tabHTML(isTab(id) ? id : home())}</nav>` : ''}</div>${esc(S(id).name)}</div>`;
-  P = START(); P.t = 1100; P.run = 'on';
-  $('#flows').innerHTML = doc.flows.map((f, i) => `<article class="fr" data-i="${i}"><div><h2>${esc(f.n)}</h2><p>${esc(f.d)}</p><button class="ub" data-play="${i}">${I('play')}Play</button>${f.own ? `<button class="ub bad" data-kill="${i}">Delete</button>` : ''}</div><div class="strip">${f.s.map((s, j) => { const id = sid(s), n = f.s[j + 1], l = n && !n.via && linkOf(id, sid(n)); return (S(id) ? thumb(id) : '<div class="th">Deleted screen</div>') + (n ? n.via ? `<div class="arr via">${esc(n.via)}</div>` : l ? `<div class="arr">${esc(l.n)}</div>` : `<div class="arr no">No link yet${S(id) ? `<button data-fix="${esc(id)}">Link it</button>` : ''}</div>` : ''); }).join('')}</div></article>`).join('');
-  doc.flows.forEach((f, i) => { const t = $$(`.fr[data-i="${i}"] .th`); f.s.forEach((s, j) => { const n = f.s[j + 1], l = n && !n.via && linkOf(sid(s), sid(n)); if (!l) return; const r = t[j]; const m = l.u ? $(`[data-u="${l.u}"]`, r) : l.trail ? $('[data-nav=trail]', r) : l.run ? $('.ra', r) : $(`[data-tab="${l.tab}"]`, r); if (!m) return; m.classList.add('mk'); const bd = m.closest('.bd'); if (bd) { const y = m.offsetTop + m.offsetHeight; if (y > 700) bd.scrollTop = y - 560; } }); });
+  const begin = () => { P = START(); P.t = 1100; P.run = 'on'; }, enter = (s, id) => { Object.assign(P, structuredClone(s.P || {})); if (S(id)) V.arrive?.(P, S(id).blocks, isTab(id)); Object.assign(P, structuredClone(s.show || {})); };
+  begin();
+  $('#flows').innerHTML = doc.flows.map((f, i) => (begin(), 0) || `<article class="fr" data-i="${i}"><div><h2>${esc(f.n)}</h2><p>${esc(f.d)}</p><button class="ub" data-play="${i}">${I('play')}Play</button>${f.own ? `<button class="ub bad" data-kill="${i}">Delete</button>` : ''}</div><div class="strip">${f.s.map((s, j) => { const id = sid(s), n = f.s[j + 1], l = n && !n.via && linkOf(id, sid(n)); enter(s, id); return (S(id) ? thumb(id) : '<div class="th">Deleted screen</div>') + (n ? n.via ? `<div class="arr via">${esc(n.via)}</div>` : l ? `<div class="arr">${esc(l.n)}</div>` : `<div class="arr no">No link yet${S(id) ? `<button data-fix="${esc(id)}">Link it</button>` : ''}</div>` : ''); }).join('')}</div></article>`).join('');
+  doc.flows.forEach((f, i) => { const t = $$(`.fr[data-i="${i}"] .th`); f.s.forEach((s, j) => { const n = f.s[j + 1], l = n && !n.via && linkOf(sid(s), sid(n)), r = t[j]; if (s.at && S(sid(s))) { const k = S(sid(s)).blocks.find(b => b.t === s.at), el = k && $(`[data-u="${k.u}"]`, r); if (el) $('.bd', r).scrollTop = el.offsetTop - 110; } if (!l) return; const m = l.u ? $(`[data-u="${l.u}"]`, r) : l.trail ? $('[data-nav=trail]', r) : l.run ? $('.ra', r) : $(`[data-tab="${l.tab}"]`, r); if (!m) return; m.classList.add('mk'); const bd = m.closest('.bd'); if (bd && !s.at) { const y = m.offsetTop + m.offsetHeight; if (y > 700) bd.scrollTop = y - 560; } }); });
   wire($('#flows')); P = START();
 }
 $('#flows').addEventListener('click', e => {
@@ -356,6 +394,7 @@ $('#toast').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') 
 function draw() {
   root.dataset.phone = phoneDark ? 'dark' : 'light'; document.body.classList.toggle('building', mode === 'build'); document.body.classList.toggle('playing', mode === 'play');
   $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode)); $('#undo').disabled = !undo.length; $('#redo').disabled = !redo.length;
+  $$('[data-ver]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ver === ver));
   $('#theme').innerHTML = I(phoneDark ? 'moon' : 'sparkle') + (phoneDark ? 'Dark' : 'Light');
   const f = mode === 'flows'; $('#flows').hidden = !f; for (const i of ['side', 'stage', 'insp']) $('#' + i).hidden = f;
   $('#tip').textContent = mode === 'build' ? TIP : 'Tap through it like the real app.';
@@ -368,10 +407,19 @@ $('#undo').onclick = () => step(undo, redo); $('#redo').onclick = () => step(red
 $('#theme').onclick = () => { phoneDark = !phoneDark; save(); draw(); };
 $('#share').onclick = () => { $('#dlg-t').value = JSON.stringify(doc); $('#dlg').showModal(); };
 $('#dlg-copy').onclick = async () => { const t = $('#dlg-t'); t.select(); try { await navigator.clipboard.writeText(t.value); toast('Layout copied'); $('#dlg').close(); } catch { toast('Press Command-C to copy the selected text'); } };
-$('#dlg-load').onclick = () => { let d; try { d = JSON.parse($('#dlg-t').value); } catch {} if (!valid(d)) return toast('That text is not a layout. Paste the whole text you copied.'); commit(() => { doc = clean(d); cur = doc.order[0]; sel = null; }); if (mode === 'play') setMode('play'); $('#dlg').close(); toast('Layout loaded', 1); };
+$('#dlg-load').onclick = () => { let d; try { d = JSON.parse($('#dlg-t').value); } catch {} if (d && SETS[d.v] && d.v !== ver) return toast(`That layout was made in V${d.v}. Switch to V${d.v} first, then load it.`); if (!valid(d)) return toast('That text is not a layout. Paste the whole text you copied.'); commit(() => { doc = clean(d); cur = doc.order[0]; sel = null; }); if (mode === 'play') setMode('play'); $('#dlg').close(); toast('Layout loaded', 1); };
 $('#dlg-reset').onclick = () => { commit(() => { doc = fresh(); cur = 'today'; sel = null; }); if (mode === 'play') setMode('play'); $('#dlg').close(); toast('Back to the starting layout', 1); };
 $('#dlg-x').onclick = () => $('#dlg').close();
 $('.stat').innerHTML = '<span>9:41</span><svg viewBox="0 0 70 14" fill="currentColor"><rect y="8" width="3.200" height="5" rx="1"/><rect x="5" y="5.500" width="3.200" height="7.500" rx="1"/><rect x="10" y="3" width="3.200" height="10" rx="1"/><rect x="15" y=".5" width="3.200" height="12.500" rx="1"/><path d="M32 2.500c2.500 0 4.800 1 6.500 2.600l-1.400 1.500a7.300 7.300 0 0 0-10.200 0l-1.400-1.500A9.400 9.400 0 0 1 32 2.500zm0 4c1.400 0 2.700.5 3.700 1.500L32 12l-3.700-4c1-1 2.300-1.500 3.700-1.500z"/><rect x="45.500" y="1" width="20" height="11" rx="3.500" fill="none" stroke="currentColor" opacity=".5"/><rect x="47.200" y="2.700" width="16.600" height="7.600" rx="2"/><path d="M67 4.800c1.200.4 1.200 3 0 3.400z" opacity=".5"/></svg>';
+// ---------- V1 and V2 ----------
+const past = { 1: [[], []], 2: [[], []] };
+function swapVer(n) {
+  if (n === ver) return; if (drag) stopDrag(); save(); past[ver] = [undo, redo];
+  const dark = phoneDark, at = cur, m = mode; useVer(n); try { localStorage.setItem('soxy-flow-ver', n); } catch {}
+  cur = 'today'; sel = null; act = null; q = ''; grp = 'All'; doc = load(); phoneDark = dark; if (S(at)) cur = at; if (!S(cur)) cur = doc.order[0]; [undo, redo] = past[n]; save();
+  $('#toast').hidden = true; P = START(); setMode(m); toast(n === 1 ? 'V1: the first version, with your changes to it' : 'V2: the twelve ideas are in');
+}
+$$('[data-ver]').forEach(b => b.addEventListener('click', () => swapVer(+b.dataset.ver)));
 addEventListener('resize', fit);
 doc = load(); draw();
 }
